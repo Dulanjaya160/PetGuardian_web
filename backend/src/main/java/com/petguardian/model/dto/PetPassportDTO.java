@@ -9,6 +9,7 @@ import java.util.List;
 @Data
 public class PetPassportDTO {
     private Long id;
+    private Long petId;
     private String petName;
     private String species;
     private String breed;

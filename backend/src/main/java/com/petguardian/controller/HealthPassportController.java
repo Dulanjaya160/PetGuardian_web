@@ -26,6 +26,11 @@ public class HealthPassportController {
         return ResponseEntity.ok(healthPassportService.getPassportById(id));
     }
 
+    @GetMapping("/pet/{petId}")
+    public ResponseEntity<PetPassportDTO> getPassportByPetId(@PathVariable Long petId) {
+        return ResponseEntity.ok(healthPassportService.getPassportByPetId(petId));
+    }
+
     @PostMapping
     public ResponseEntity<PetPassportDTO> createPassport(@RequestBody PetPassportDTO dto) {
         PetPassportDTO created = healthPassportService.createPassport(dto);

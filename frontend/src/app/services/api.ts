@@ -1,6 +1,7 @@
 // API Service for PetGuardian Backend Integration
 
 const API_BASE_URL = 'http://localhost:8080/api';
+const AI_SERVICE_URL = 'http://127.0.0.1:5000';
 
 // Helper function for API calls
 async function apiCall(endpoint: string, options: RequestInit = {}) {
@@ -13,7 +14,16 @@ async function apiCall(endpoint: string, options: RequestInit = {}) {
   });
 
   if (!response.ok) {
-    throw new Error(`API Error: ${response.statusText}`);
+    let errorMessage = `API Error: ${response.statusText}`;
+    try {
+      const errorData = await response.json();
+      if (errorData && errorData.message) {
+        errorMessage = errorData.message;
+      }
+    } catch (e) {
+      // If response is not JSON, use default status text
+    }
+    throw new Error(errorMessage);
   }
 
   // Return empty object for DELETE requests
@@ -21,7 +31,18 @@ async function apiCall(endpoint: string, options: RequestInit = {}) {
     return {};
   }
 
-  return response.json();
+  // Handle empty or non-JSON responses (e.g., 201 Created with no body)
+  const text = await response.text();
+  if (!text) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    // If it's not JSON but has content, return as is or {}
+    return { message: text };
+  }
 }
 
 // Pet API
@@ -128,6 +149,57 @@ export const symptomScanApi = {
   delete: (id: number) => apiCall(`/symptom-scans/${id}`, {
     method: 'DELETE',
   }),
+
+  // Link to real AI service on port 5000
+  diagnose: async (imageFile: File) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+
+    const response = await fetch(`${AI_SERVICE_URL}/predict`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`AI Scan Error: ${response.statusText}`);
+    }
+
+    return response.json();
+  },
+
+  // Enhanced diagnosis with emergency detection
+  diagnoseEnhanced: async (imageFile: File) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+
+    const response = await fetch(`${AI_SERVICE_URL}/predict/enhanced`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`AI Enhanced Scan Error: ${response.statusText}`);
+    }
+
+    return response.json();
+  },
+  
+  // Breed classification
+  predictBreed: async (imageFile: File) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+
+    const response = await fetch(`${AI_SERVICE_URL}/predict-breed`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Breed Prediction Error: ${response.statusText}`);
+    }
+
+    return response.json();
+  },
 };
 
 // Vet API
@@ -186,9 +258,19 @@ export const chatApi = {
   }),
 };
 
+// Health Passport API
+export const healthApi = {
+  getByPetId: (petId: number) => apiCall(`/health/pet/${petId}`),
+  update: (id: number, passport: any) => apiCall(`/health/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(passport),
+  }),
+};
+
 export default {
   pet: petApi,
   user: userApi,
+  health: healthApi,
   vaccination: vaccinationApi,
   medicalRecord: medicalRecordApi,
   allergy: allergyApi,

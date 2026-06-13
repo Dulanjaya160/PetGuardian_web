@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
@@ -36,17 +36,23 @@ export default function LandingPage() {
                 <div className="container mx-auto px-4 h-16 flex items-center justify-between">
                     <Link to="/" className="flex items-center gap-2">
                         <Heart className="size-8 text-primary" fill="currentColor" />
-                        <span className="text-2xl font-bold text-primary">PetGuardian 🐾</span>
+                        <span className="text-2xl font-bold text-primary">PetGuardian ??</span>
                     </Link>
                     <nav className="hidden md:flex items-center gap-4">
                         {user?.role === 'admin' ? (
-                            /* ── Admin is logged in ── */
+                            /* -- Admin is logged in -- */
                             <>
                                 <Link to="/owner/dashboard">
-                                    <Button variant="ghost" size="sm">🐾 Pet Owner Page</Button>
+                                    <Button variant="ghost" size="sm">
+                                        <User className="size-4 mr-1.5" />
+                                        Pet Owner Page
+                                    </Button>
                                 </Link>
                                 <Link to="/vet/dashboard">
-                                    <Button variant="ghost" size="sm">🩺 Vet Page</Button>
+                                    <Button variant="ghost" size="sm">
+                                        <Stethoscope className="size-4 mr-1.5" />
+                                        Vet Page
+                                    </Button>
                                 </Link>
                                 <Link to="/admin/dashboard">
                                     <Button variant="ghost" size="sm" className="text-violet-600 hover:text-violet-700 hover:bg-violet-50 font-bold">
@@ -56,7 +62,8 @@ export default function LandingPage() {
                                 </Link>
                                 {/* ADMIN badge */}
                                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-violet-100 border border-violet-300 text-violet-700 text-sm font-bold">
-                                    🛡️ ADMIN
+                                    <ShieldCheck className="size-4" />
+                                    ADMIN
                                 </div>
                                 <NotificationCenter />
                                 <Button variant="outline" size="sm" onClick={handleLogout}>
@@ -65,7 +72,7 @@ export default function LandingPage() {
                                 </Button>
                             </>
                         ) : (
-                            /* ── Regular visitor ── */
+                            /* -- Regular visitor -- */
                             <>
                                 <Link to="/auth" className="hover:text-primary transition-colors">Pet Owner</Link>
                                 <Link to="/search" className="hover:text-primary transition-colors font-medium">Find a Vet</Link>
@@ -104,7 +111,7 @@ export default function LandingPage() {
                                     className="w-20 md:w-28 animate-bounce-in"
                                 />
                                 <div className="bg-white/70 backdrop-blur-md p-3 rounded-2xl border border-white/40 shadow-sm animate-fade-in-up stagger-1">
-                                    <span className="text-primary font-bold">New:</span> AI Symptom Analyzer ✨
+                                    <span className="text-primary font-bold">New:</span> AI Symptom Analyzer ?
                                 </div>
                             </div>
                             <p className="text-xl text-slate-700 mb-10 animate-fade-in-up stagger-2 leading-relaxed font-medium">
@@ -287,7 +294,7 @@ export default function LandingPage() {
                         </div>
                     </div>
                     <div className="mt-8 pt-8 border-t text-center text-sm text-muted-foreground">
-                        © 2026 PetGuardian. All rights reserved.
+                        � 2026 PetGuardian. All rights reserved.
                     </div>
                 </div>
             </footer>

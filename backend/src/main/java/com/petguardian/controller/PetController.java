@@ -2,6 +2,7 @@ package com.petguardian.controller;
 
 import com.petguardian.model.entity.Pet;
 import com.petguardian.service.PetService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,16 +35,26 @@ public class PetController {
     }
     
     @PostMapping
-    public ResponseEntity<Pet> createPet(@RequestBody Pet pet) {
+    public ResponseEntity<Pet> createPet(@Valid @RequestBody Pet pet) {
         Pet createdPet = petService.createPet(pet);
         return ResponseEntity.status(HttpStatus.CREATED).body(createdPet);
     }
     
     @PutMapping("/{id}")
-    public ResponseEntity<Pet> updatePet(@PathVariable Long id, @RequestBody Pet pet) {
+    public ResponseEntity<Pet> updatePet(@PathVariable Long id, @Valid @RequestBody Pet pet) {
         try {
             Pet updatedPet = petService.updatePet(id, pet);
             return ResponseEntity.ok(updatedPet);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+    
+    @PostMapping("/{id}/generate-qr")
+    public ResponseEntity<Pet> generateQrCode(@PathVariable Long id) {
+        try {
+            Pet pet = petService.generateQrCodeForPet(id);
+            return ResponseEntity.ok(pet);
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }

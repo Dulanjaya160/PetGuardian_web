@@ -10,7 +10,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/vets")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "http://localhost:5173")
 public class VetController {
     private final VetService vetService;
 

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../ui/button';
@@ -31,7 +31,7 @@ export default function AuthPage() {
     const [regClinicId, setRegClinicId] = useState('');
     const [registrationSuccess, setRegistrationSuccess] = useState(false);
 
-    // ── Predefined admin credentials (checked client-side for auto-routing)
+    // -- Predefined admin credentials (checked client-side for auto-routing)
     const ADMIN_EMAIL = 'admin@petguardian.com';
 
     const handleLogin = async (e: React.FormEvent) => {
@@ -164,7 +164,7 @@ export default function AuthPage() {
 
                 {/* Bottom branding */}
                 <div className="absolute bottom-8 left-12 text-white/40 text-sm font-medium">
-                    © 2024 PetGuardian Inc. All rights reserved.
+                    � 2024 PetGuardian Inc. All rights reserved.
                 </div>
             </div>
 
@@ -294,7 +294,7 @@ export default function AuthPage() {
                                                     <Input
                                                         id="login-password"
                                                         type="password"
-                                                        placeholder="••••••••"
+                                                        placeholder="��������"
                                                         value={loginPassword}
                                                         onChange={(e) => setLoginPassword(e.target.value)}
                                                         className="h-12 bg-white/50 backdrop-blur-sm border-2 border-transparent focus:border-primary/20 transition-all rounded-xl font-medium"
@@ -380,7 +380,7 @@ export default function AuthPage() {
                                                     <Input
                                                         id="reg-password"
                                                         type="password"
-                                                        placeholder="••••••••"
+                                                        placeholder="��������"
                                                         value={regPassword}
                                                         onChange={(e) => setRegPassword(e.target.value)}
                                                         className="h-12 bg-white/50 border-2 border-transparent focus:border-primary/20 rounded-xl font-medium"
@@ -392,7 +392,7 @@ export default function AuthPage() {
                                                     <Input
                                                         id="reg-confirm-password"
                                                         type="password"
-                                                        placeholder="••••••••"
+                                                        placeholder="��������"
                                                         value={regConfirmPassword}
                                                         onChange={(e) => setRegConfirmPassword(e.target.value)}
                                                         className="h-12 bg-white/50 border-2 border-transparent focus:border-primary/20 rounded-xl font-medium"
@@ -426,7 +426,7 @@ export default function AuthPage() {
                             </button>
                         </p>
                         <Link to="/" className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest">
-                            ← Back to Home
+                            ? Back to Home
                         </Link>
                     </div>
                 </motion.div>

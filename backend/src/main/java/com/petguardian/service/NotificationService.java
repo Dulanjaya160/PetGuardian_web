@@ -78,13 +78,13 @@ public class NotificationService {
         LocalDate inOneWeek = now.plusDays(7);
 
         for (PetPassport passport : passports) {
-            List<Vaccination> upcoming = vaccinationRepository.findByNextDueBetweenAndStatusNot(
+            List<Vaccination> upcoming = vaccinationRepository.findByNextDueDateBetweenAndStatusNot(
                     now, inOneWeek, "COMPLETED");
 
             for (Vaccination v : upcoming) {
                 if (v.getPetPassport().getId().equals(passport.getId())) {
                     String title = "Vaccination Reminder: " + passport.getPetName();
-                    String message = v.getName() + " is due on " + v.getNextDue() + ". Please schedule an appointment.";
+                    String message = v.getVaccineName() + " is due on " + v.getNextDueDate() + ". Please schedule an appointment.";
 
                     // Avoid duplicate notifications (simple check)
                     boolean alreadyNotified = notificationRepository.findByUserOrderByCreatedAtDesc(user)

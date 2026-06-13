@@ -11,7 +11,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/symptom-scans")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class SymptomScanController {
     private final SymptomScanService symptomScanService;
 

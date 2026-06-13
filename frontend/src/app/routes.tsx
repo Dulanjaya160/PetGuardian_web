@@ -11,11 +11,16 @@ import DirectChat from './components/pages/DirectChat';
 import AdminKnowledgeCenter from './components/pages/AdminKnowledgeCenter';
 import AdminDashboard from './components/pages/AdminDashboard';
 import NotificationHistoryPage from './components/pages/NotificationHistoryPage';
+import PublicPetInfo from './components/pages/PublicPetInfo';
 
 export const router = createBrowserRouter([
     {
         path: '/',
         Component: LandingPage,
+    },
+    {
+        path: '/pet-info/:qrCode',
+        Component: PublicPetInfo,
     },
     {
         path: '/search',

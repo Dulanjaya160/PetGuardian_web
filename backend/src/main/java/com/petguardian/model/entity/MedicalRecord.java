@@ -22,16 +22,17 @@ public class MedicalRecord {
     @JoinColumn(name = "passport_id", nullable = false)
     private PetPassport petPassport;
 
+    @Column(name = "date")
     private LocalDate date;
 
-    @Column(length = 50)
+    @Column(name = "type", length = 50)
     private String type; // checkup, surgery, illness, injury
 
     @NotBlank
     @Column(nullable = false, length = 200)
     private String title;
 
-    @Column(length = 2000)
+    @Column(name = "description", length = 2000)
     private String description;
 
     @Column(length = 150)

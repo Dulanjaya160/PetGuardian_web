@@ -36,6 +36,18 @@ public class SymptomScan {
     @Column(name = "precautionary_advice", columnDefinition = "TEXT")
     private String precautionaryAdvice;
 
+    @Column(name = "is_emergency")
+    private Boolean isEmergency;
+
+    @Column(name = "confidence_level")
+    private String confidenceLevel;
+
+    @Column(name = "home_care", columnDefinition = "TEXT")
+    private String homeCare;
+
+    @Column(name = "urgency_message")
+    private String urgencyMessage;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

@@ -21,19 +21,20 @@ public class Vaccination {
     @JoinColumn(name = "passport_id", nullable = false)
     private PetPassport petPassport;
 
-    @NotBlank
-    @Column(nullable = false, length = 150)
-    private String name;
+    @Column(name = "name", nullable = false, length = 150)
+    private String vaccineName;
 
-    private LocalDate date;
+    @Column(name = "date")
+    private LocalDate administeredDate;
 
-    private LocalDate nextDue;
+    @Column(name = "next_due")
+    private LocalDate nextDueDate;
 
     @Column(length = 150)
     private String provider;
 
-    @Column(length = 100)
-    private String batchNo;
+    @Column(name = "batch_no", length = 100)
+    private String batchNumber;
 
     @Column(length = 1000)
     private String notes;

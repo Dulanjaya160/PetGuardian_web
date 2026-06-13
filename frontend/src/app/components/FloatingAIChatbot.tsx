@@ -49,7 +49,7 @@ export const FloatingAIChatbot: React.FC = () => {
             id: 'welcome',
             role: 'assistant',
             senderId: 'assistant',
-            content: "Hi! I am Looper. Happy to chat with you! 😊\nHow can I help you today?",
+            content: "Hi! I am Looper. Happy to chat with you!\nHow can I help you today?",
             timestamp: new Date().toISOString(),
             isAi: true
         }

@@ -20,62 +20,71 @@ public class PetPassport {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "pet_id")
+    private Long petId;
+
     @NotBlank
-    @Column(nullable = false, length = 100)
+    @Column(name = "pet_name", nullable = false, length = 100)
     private String petName;
 
-    @Column(length = 50)
+    @Column(name = "species", length = 50)
     private String species;
 
-    @Column(length = 100)
+    @Column(name = "breed", length = 100)
     private String breed;
 
+    @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
 
-    @Column(length = 20)
+    @Column(name = "weight", length = 20)
     private String weight;
 
-    @Column(length = 100)
+    @Column(name = "color", length = 100)
     private String color;
 
     @NotBlank
-    @Column(nullable = false, length = 150)
+    @Column(name = "owner_name", nullable = false, length = 150)
     private String ownerName;
 
-    @Column(length = 50)
+    @Column(name = "owner_phone", length = 50)
     private String ownerPhone;
 
-    @Column(length = 150)
+    @Column(name = "vet_name", length = 150)
     private String vetName;
 
-    @Column(length = 150)
+    @Column(name = "vet_clinic", length = 150)
     private String vetClinic;
 
-    @Column(length = 50)
+    @Column(name = "vet_phone", length = 50)
     private String vetPhone;
 
     // Emergency Info flattened
-    @Column(length = 20)
+    @Column(name = "blood_type", length = 20)
     private String bloodType;
 
-    @Column(length = 100)
+    @Column(name = "microchip_id", length = 100)
     private String microchipId;
 
-    @Column(length = 1000)
+    @Column(name = "known_drug_allergies", length = 1000)
     private String knownDrugAllergies;
 
-    @Column(length = 1000)
+    @Column(name = "current_medications", length = 1000)
     private String currentMedications;
 
     @Lob
     @Column(name = "special_instructions", columnDefinition = "LONGTEXT")
     private String specialInstructions;
 
-    @Column(length = 150)
+    @Column(name = "emergency_contact", length = 150)
     private String emergencyContact;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+    }
 
     @OneToMany(mappedBy = "petPassport", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Vaccination> vaccinations = new ArrayList<>();

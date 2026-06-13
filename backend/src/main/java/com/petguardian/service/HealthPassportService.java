@@ -27,6 +27,8 @@ public class HealthPassportService {
     private final VaccinationRepository vaccinationRepository;
     private final AllergyRepository allergyRepository;
     private final MedicalRecordRepository medicalRecordRepository;
+    private final com.petguardian.repository.PetRepository petRepository;
+    private final com.petguardian.repository.UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public List<PetPassportDTO> getAllPassports() {
@@ -40,6 +42,40 @@ public class HealthPassportService {
         PetPassport passport = passportRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Passport not found"));
         return mapToDTO(passport);
+    }
+
+    @Transactional
+    public PetPassportDTO getPassportByPetId(Long petId) {
+        return passportRepository.findByPetId(petId)
+                .map(this::mapToDTO)
+                .orElseGet(() -> {
+                    com.petguardian.model.entity.Pet pet = petRepository.findById(petId)
+                            .orElseThrow(() -> new RuntimeException("Pet not found with id: " + petId));
+
+                    com.petguardian.model.entity.User owner = null;
+                    if (pet.getOwnerId() != null) {
+                        owner = userRepository.findById(pet.getOwnerId()).orElse(null);
+                    }
+                    String ownerName = (owner != null && owner.getFullName() != null
+                            && !owner.getFullName().trim().isEmpty())
+                                    ? owner.getFullName()
+                                    : (owner != null ? owner.getUsername() : "Legacy Owner");
+
+                    PetPassport newPassport = new PetPassport();
+                    newPassport.setPetId(petId);
+                    newPassport.setPetName(pet.getName());
+                    newPassport.setSpecies(pet.getSpecies());
+                    newPassport.setBreed(pet.getBreed());
+                    newPassport.setDateOfBirth(pet.getDateOfBirth());
+                    if (pet.getWeight() != null) {
+                        newPassport.setWeight(String.valueOf(pet.getWeight()));
+                    }
+                    newPassport.setColor(pet.getColor());
+                    newPassport.setOwnerName(ownerName);
+
+                    PetPassport saved = passportRepository.save(newPassport);
+                    return mapToDTO(saved);
+                });
     }
 
     @Transactional
@@ -157,17 +193,31 @@ public class HealthPassportService {
     // --- Mapping Helpers ---
 
     private void mapToEntity(PetPassportDTO dto, PetPassport e) {
-        e.setPetName(dto.getPetName());
-        e.setSpecies(dto.getSpecies());
-        e.setBreed(dto.getBreed());
-        e.setDateOfBirth(dto.getDateOfBirth());
-        e.setWeight(dto.getWeight());
-        e.setColor(dto.getColor());
-        e.setOwnerName(dto.getOwnerName());
-        e.setOwnerPhone(dto.getOwnerPhone());
-        e.setVetName(dto.getVetName());
-        e.setVetClinic(dto.getVetClinic());
-        e.setVetPhone(dto.getVetPhone());
+        if (dto.getPetId() != null) {
+            e.setPetId(dto.getPetId());
+        }
+        if (dto.getPetName() != null)
+            e.setPetName(dto.getPetName());
+        if (dto.getSpecies() != null)
+            e.setSpecies(dto.getSpecies());
+        if (dto.getBreed() != null)
+            e.setBreed(dto.getBreed());
+        if (dto.getDateOfBirth() != null)
+            e.setDateOfBirth(dto.getDateOfBirth());
+        if (dto.getWeight() != null)
+            e.setWeight(dto.getWeight());
+        if (dto.getColor() != null)
+            e.setColor(dto.getColor());
+        if (dto.getOwnerName() != null)
+            e.setOwnerName(dto.getOwnerName());
+        if (dto.getOwnerPhone() != null)
+            e.setOwnerPhone(dto.getOwnerPhone());
+        if (dto.getVetName() != null)
+            e.setVetName(dto.getVetName());
+        if (dto.getVetClinic() != null)
+            e.setVetClinic(dto.getVetClinic());
+        if (dto.getVetPhone() != null)
+            e.setVetPhone(dto.getVetPhone());
         // Emergency mapping
         if (dto.getBloodType() != null)
             e.setBloodType(dto.getBloodType());
@@ -186,6 +236,7 @@ public class HealthPassportService {
     private PetPassportDTO mapToDTO(PetPassport e) {
         PetPassportDTO dto = new PetPassportDTO();
         dto.setId(e.getId());
+        dto.setPetId(e.getPetId());
         dto.setPetName(e.getPetName());
         dto.setSpecies(e.getSpecies());
         dto.setBreed(e.getBreed());
@@ -218,33 +269,44 @@ public class HealthPassportService {
     }
 
     private void mapVaccToEntity(VaccinationDTO dto, Vaccination e) {
-        e.setName(dto.getName());
-        e.setDate(dto.getDate());
-        e.setNextDue(dto.getNextDue());
-        e.setProvider(dto.getProvider());
-        e.setBatchNo(dto.getBatchNo());
-        e.setNotes(dto.getNotes());
-        e.setStatus(dto.getStatus());
+        if (dto.getVaccineName() != null)
+            e.setVaccineName(dto.getVaccineName());
+        if (dto.getAdministeredDate() != null)
+            e.setAdministeredDate(dto.getAdministeredDate());
+        if (dto.getNextDueDate() != null)
+            e.setNextDueDate(dto.getNextDueDate());
+        if (dto.getProvider() != null)
+            e.setProvider(dto.getProvider());
+        if (dto.getBatchNumber() != null)
+            e.setBatchNumber(dto.getBatchNumber());
+        if (dto.getNotes() != null)
+            e.setNotes(dto.getNotes());
+        if (dto.getStatus() != null)
+            e.setStatus(dto.getStatus());
     }
 
     private VaccinationDTO mapVaccToDTO(Vaccination e) {
         VaccinationDTO dto = new VaccinationDTO();
         dto.setId(e.getId());
-        dto.setName(e.getName());
-        dto.setDate(e.getDate());
-        dto.setNextDue(e.getNextDue());
+        dto.setVaccineName(e.getVaccineName());
+        dto.setAdministeredDate(e.getAdministeredDate());
+        dto.setNextDueDate(e.getNextDueDate());
         dto.setProvider(e.getProvider());
-        dto.setBatchNo(e.getBatchNo());
+        dto.setBatchNumber(e.getBatchNumber());
         dto.setNotes(e.getNotes());
         dto.setStatus(e.getStatus());
         return dto;
     }
 
     private void mapAllergyToEntity(AllergyDTO dto, Allergy e) {
-        e.setType(dto.getType());
-        e.setName(dto.getName());
-        e.setSeverity(dto.getSeverity());
-        e.setNotes(dto.getNotes());
+        if (dto.getType() != null)
+            e.setType(dto.getType());
+        if (dto.getName() != null)
+            e.setName(dto.getName());
+        if (dto.getSeverity() != null)
+            e.setSeverity(dto.getSeverity());
+        if (dto.getNotes() != null)
+            e.setNotes(dto.getNotes());
     }
 
     private AllergyDTO mapAllergyToDTO(Allergy e) {
@@ -258,12 +320,18 @@ public class HealthPassportService {
     }
 
     private void mapMedicalRecordToEntity(MedicalRecordDTO dto, MedicalRecord e) {
-        e.setDate(dto.getDate());
-        e.setType(dto.getType());
-        e.setTitle(dto.getTitle());
-        e.setDescription(dto.getDescription());
-        e.setVeterinarian(dto.getVeterinarian());
-        e.setMedications(dto.getMedications());
+        if (dto.getDate() != null)
+            e.setDate(dto.getDate());
+        if (dto.getType() != null)
+            e.setType(dto.getType());
+        if (dto.getTitle() != null)
+            e.setTitle(dto.getTitle());
+        if (dto.getDescription() != null)
+            e.setDescription(dto.getDescription());
+        if (dto.getVeterinarian() != null)
+            e.setVeterinarian(dto.getVeterinarian());
+        if (dto.getMedications() != null)
+            e.setMedications(dto.getMedications());
     }
 
     private MedicalRecordDTO mapMedicalRecordToDTO(MedicalRecord e) {

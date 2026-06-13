@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePets } from '../contexts/PetContext';
 import { Link, useNavigate } from 'react-router';
@@ -8,15 +8,24 @@ import { Badge } from '../ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { Heart, PawPrint, Bot, Settings, LogOut, Plus, Calendar, Activity, Camera, Trash2, Edit3, Loader2, Sparkles, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Textarea } from '../ui/textarea';
+import { Heart, PawPrint, Bot, Settings, LogOut, Plus, Calendar, Activity, Camera, Trash2, Edit3, Loader2, Sparkles, AlertCircle, ShieldCheck, ArrowRight, ArrowLeft, CheckCircle2, User } from 'lucide-react';
 import { symptomScanApi } from '../../services/api';
 import { motion, AnimatePresence } from 'motion/react';
 import { NotificationCenter } from '../NotificationCenter';
+import { DiseaseScanner } from '../DiseaseScanner';
 
 export default function OwnerDashboard() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const { pets, vaccinations, addPet } = usePets();
+
+    // Redirect to auth if not logged in
+    useEffect(() => {
+        if (!user) {
+            navigate('/auth');
+        }
+    }, [user, navigate]);
 
     // Regular states
     const [showAddPetDialog, setShowAddPetDialog] = useState(false);
@@ -30,6 +39,7 @@ export default function OwnerDashboard() {
     const [scanHistory, setScanHistory] = useState<any[]>([]);
     const [selectedPetForScan, setSelectedPetForScan] = useState<string>('');
     const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+    const scannerInputRef = useRef<HTMLInputElement>(null);
 
     // Existing "Add Pet" AI variables
     const [imageFile, setImageFile] = useState<File | null>(null);
@@ -38,8 +48,8 @@ export default function OwnerDashboard() {
     const [aiSuggestions, setAiSuggestions] = useState<{
         species?: string;
         breed?: string;
-        estimatedAge?: number;
-        estimatedWeight?: number;
+        confidence?: number;
+        top3Predictions?: Array<{ species: string; breed: string; confidence: number }>;
     } | null>(null);
 
     // Load Scan History
@@ -55,14 +65,20 @@ export default function OwnerDashboard() {
             setIsLoadingHistory(false);
         }
     };
+    const [formStep, setFormStep] = useState(1);
     const [newPetForm, setNewPetForm] = useState({
         name: '',
         species: '',
         breed: '',
         dateOfBirth: '',
+        gender: '' as 'MALE' | 'FEMALE' | '',
+        bloodType: '',
         weight: '',
         chipNumber: '',
-        imageUrl: ''
+        imageUrl: '',
+        emergencyContact: '',
+        knownAllergies: '',
+        specialInstructions: ''
     });
 
     const handleLogout = () => {
@@ -84,39 +100,114 @@ export default function OwnerDashboard() {
             pet: pets.find(p => p.id === v.petId)
         }));
 
+    // Helper to parse "YYYY-MM-DD" local date
+    const parseLocalDate = (dateStr: string) => {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+    };
+
+    const handleNextStep = () => {
+        // Validation check for each required field in Step 1
+        if (!newPetForm.name) {
+            alert('Please enter a Name for your pet');
+            return;
+        }
+        if (!newPetForm.species) {
+            alert('Please enter a Species (e.g., Dog, Cat)');
+            return;
+        }
+        if (!newPetForm.breed) {
+            alert('Please enter a Breed');
+            return;
+        }
+        if (!newPetForm.dateOfBirth) {
+            alert('Please select a Birth Date');
+            return;
+        }
+        if (!newPetForm.weight) {
+            alert('Please enter a Weight');
+            return;
+        }
+        if (!newPetForm.gender) {
+            alert('Please select a Gender (Male or Female)');
+            return;
+        }
+
+        // Validate weight is a positive number
+        const weight = parseFloat(newPetForm.weight);
+        if (isNaN(weight) || weight <= 0) {
+            alert('Weight must be a positive number');
+            return;
+        }
+        if (weight > 500) {
+            alert('Weight seems unusually high (over 500 kg). Please verify the value.');
+            return;
+        }
+
+        // Validate date of birth is not in the future using local midnight
+        const selectedDate = parseLocalDate(newPetForm.dateOfBirth);
+        const todayAtMidnight = new Date();
+        todayAtMidnight.setHours(0, 0, 0, 0);
+
+        if (selectedDate > todayAtMidnight) {
+            alert('Birth date cannot be in the future');
+            return;
+        }
+
+        setFormStep(2);
+    };
+
     const handleAddPet = async () => {
-        if (!newPetForm.name || !newPetForm.species || !newPetForm.breed || !newPetForm.dateOfBirth || !newPetForm.weight) {
-            alert('Please fill in all required fields');
+        // Final sanity check (all Step 1 fields + Step 2 defaults)
+        if (!newPetForm.name || !newPetForm.species || !newPetForm.breed || !newPetForm.dateOfBirth || !newPetForm.weight || !newPetForm.gender) {
+            setFormStep(1);
+            alert('Please complete all required fields on the first page');
             return;
         }
 
         const dateOfBirth = new Date(newPetForm.dateOfBirth);
         const age = new Date().getFullYear() - dateOfBirth.getFullYear();
+        const generatedChipNumber = `CH${Math.random().toString().slice(2, 11)}`;
+
+        const petData = {
+            name: newPetForm.name,
+            species: newPetForm.species,
+            breed: newPetForm.breed,
+            dateOfBirth: newPetForm.dateOfBirth,
+            age: age,
+            gender: newPetForm.gender as 'MALE' | 'FEMALE',
+            bloodType: newPetForm.bloodType || undefined,
+            weight: parseFloat(newPetForm.weight),
+            chipNumber: generatedChipNumber,
+            imageUrl: imagePreview || newPetForm.imageUrl || '/placeholder-dog.svg',
+            status: 'healthy',
+            ownerId: (user?.id || 1).toString(),
+            emergencyContact: newPetForm.emergencyContact || undefined,
+            allergies: newPetForm.knownAllergies || undefined,
+            emergencyNotes: newPetForm.specialInstructions || undefined
+        };
+
+        console.log('Creating pet with data:', petData);
 
         try {
-            await addPet({
-                name: newPetForm.name,
-                species: newPetForm.species,
-                breed: newPetForm.breed,
-                dateOfBirth: newPetForm.dateOfBirth,
-                age: age,
-                weight: parseFloat(newPetForm.weight),
-                chipNumber: newPetForm.chipNumber || undefined,
-                imageUrl: imagePreview || newPetForm.imageUrl || '/placeholder-dog.svg',
-                status: 'healthy',
-                ownerId: (user?.id || 1).toString()
-            });
+            await addPet(petData);
 
             // Reset form
             setShowAddPetDialog(false);
+            setFormStep(1);
             setNewPetForm({
                 name: '',
                 species: '',
                 breed: '',
                 dateOfBirth: '',
+                gender: '' as 'MALE' | 'FEMALE' | '',
+                bloodType: '',
                 weight: '',
                 chipNumber: '',
-                imageUrl: ''
+                imageUrl: '',
+                emergencyContact: '',
+                knownAllergies: '',
+                specialInstructions: ''
             });
             setImageFile(null);
             setImagePreview('');
@@ -147,34 +238,42 @@ export default function OwnerDashboard() {
 
     // Run AI Symptom Scanner Analysis
     const runScannerAnalysis = async () => {
-        if (!scannerImagePreview) {
+        if (!scannerImageFile) {
             alert('Please upload an image first');
             return;
         }
 
         setIsScannerAnalyzing(true);
-        // Simulate AI analysis delay
-        await new Promise(resolve => setTimeout(resolve, 3000));
+        try {
+            // Call the real AI service on port 5000
+            const result = await symptomScanApi.diagnose(scannerImageFile);
 
-        // Mock diseases
-        const diseases = [
-            { name: 'Mange (Sarcoptic)', prob: 0.85, severity: 'Moderate', advice: 'Isolate pet and consult vet for anti-parasitic treatment.' },
-            { name: 'Ringworm', prob: 0.72, severity: 'Mild', advice: 'Antifungal creams and regular bathing with medicated shampoo.' },
-            { name: 'Allergic Dermatitis', prob: 0.65, severity: 'Mild', advice: 'Identify and remove allergen. Consult vet for antihistamines.' },
-            { name: 'Hot Spots (Pyotraumatic Dermatitis)', prob: 0.91, severity: 'Moderate', advice: 'Clip hair around area and use antiseptic spray. Prevent licking.' },
-            { name: 'Flea Allergy Dermatitis', prob: 0.78, severity: 'Mild', advice: 'Strict flea control for all pets in the household.' }
-        ];
+            // Map result to frontend advice & severity
+            const diseaseLookup: Record<string, { severity: string, advice: string }> = {
+                'Mange (Sarcoptic)': { severity: 'Moderate', advice: 'Isolate pet and consult vet for anti-parasitic treatment.' },
+                'Ringworm': { severity: 'Mild', advice: 'Antifungal creams and regular bathing with medicated shampoo.' },
+                'Allergic Dermatitis': { severity: 'Mild', advice: 'Identify and remove allergen. Consult vet for antihistamines.' },
+                'Hot Spots (Pyotraumatic Dermatitis)': { severity: 'Moderate', advice: 'Clip hair around area and use antiseptic spray. Prevent licking.' },
+                'Flea Allergy Dermatitis': { severity: 'Mild', advice: 'Strict flea control for all pets in the household.' }
+            };
 
-        const randomDisease = diseases[Math.floor(Math.random() * diseases.length)];
-        const result = {
-            diseaseName: randomDisease.name,
-            probability: randomDisease.prob,
-            severity: randomDisease.severity,
-            precautionaryAdvice: randomDisease.advice
-        };
+            const lookup = diseaseLookup[result.diseaseName] || {
+                severity: result.probability > 0.7 ? 'Moderate' : 'Mild',
+                advice: 'Consult a veterinarian for a professional diagnosis and treatment plan.'
+            };
 
-        setScannerResults(result);
-        setIsScannerAnalyzing(false);
+            setScannerResults({
+                diseaseName: result.diseaseName,
+                probability: result.probability,
+                severity: lookup.severity,
+                precautionaryAdvice: lookup.advice
+            });
+        } catch (error) {
+            console.error('AI Diagnosis failed:', error);
+            alert('AI Analysis failed. Make sure the AI service is running on port 5000.');
+        } finally {
+            setIsScannerAnalyzing(false);
+        }
     };
 
     // Save Scan to Database
@@ -231,8 +330,18 @@ export default function OwnerDashboard() {
         if (!file) return;
 
         // Validate file type
-        if (!file.type.startsWith('image/')) {
-            alert('Please upload an image file');
+        const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!validTypes.includes(file.type)) {
+            alert('Please upload a valid image file (JPG, PNG, GIF, or WebP)');
+            e.target.value = '';
+            return;
+        }
+
+        // Validate file size (max 5MB)
+        const maxSize = 5 * 1024 * 1024; // 5MB in bytes
+        if (file.size > maxSize) {
+            alert('Image file size must be less than 5MB');
+            e.target.value = '';
             return;
         }
 
@@ -245,47 +354,54 @@ export default function OwnerDashboard() {
         };
         reader.readAsDataURL(file);
 
-        // Simulate AI analysis
+        // Run AI breed classification
         setIsAnalyzing(true);
 
-        // Mock AI prediction (in real app, this would call an AI API)
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        try {
+            console.log('Calling breed classification AI...');
+            const result = await symptomScanApi.predictBreed(file);
+            console.log('AI Breed Prediction Result:', result);
 
-        // Simulate AI predictions based on common breeds
-        const predictions = simulateAIPrediction();
-        setAiSuggestions(predictions);
+            // Auto-fill form with AI predictions
+            setNewPetForm(prev => ({
+                ...prev,
+                species: result.species || prev.species,
+                breed: result.breed || prev.breed,
+                emergencyContact: prev.emergencyContact || '',
+                knownAllergies: prev.knownAllergies || '',
+                specialInstructions: prev.specialInstructions || ''
+            }));
 
-        // Auto-fill form with AI suggestions
-        setNewPetForm(prev => ({
-            ...prev,
-            species: predictions.species || prev.species,
-            breed: predictions.breed || prev.breed,
-            weight: predictions.estimatedWeight?.toString() || prev.weight,
-            dateOfBirth: predictions.estimatedAge
-                ? new Date(new Date().setFullYear(new Date().getFullYear() - predictions.estimatedAge)).toISOString().split('T')[0]
-                : prev.dateOfBirth
-        }));
+            setAiSuggestions({
+                species: result.species,
+                breed: result.breed,
+                confidence: result.confidence,
+                top3Predictions: result.top3Predictions
+            });
 
-        setIsAnalyzing(false);
+        } catch (error) {
+            console.error('AI breed prediction failed:', error);
+            // Fallback to mock predictions if AI service is not available
+            const predictions = simulateAIPrediction();
+            setAiSuggestions(predictions);
+
+            setNewPetForm(prev => ({
+                ...prev,
+                species: predictions.species || prev.species,
+                breed: predictions.breed || prev.breed,
+                emergencyContact: prev.emergencyContact || '',
+                knownAllergies: prev.knownAllergies || '',
+                specialInstructions: prev.specialInstructions || ''
+            }));
+        } finally {
+            setIsAnalyzing(false);
+        }
     };
 
-    // Simulate AI prediction (mock function)
+    // Simulate AI prediction (mock function) - fallback only
     const simulateAIPrediction = () => {
-        const dogBreeds = [
-            { breed: 'Golden Retriever', weight: 30, age: 3 },
-            { breed: 'Labrador Retriever', weight: 32, age: 4 },
-            { breed: 'German Shepherd', weight: 35, age: 3 },
-            { breed: 'Beagle', weight: 12, age: 2 },
-            { breed: 'Bulldog', weight: 22, age: 4 },
-            { breed: 'Poodle', weight: 25, age: 3 },
-        ];
-
-        const catBreeds = [
-            { breed: 'Persian', weight: 4.5, age: 3 },
-            { breed: 'Siamese', weight: 4, age: 2 },
-            { breed: 'Maine Coon', weight: 6.5, age: 3 },
-            { breed: 'British Shorthair', weight: 5, age: 4 },
-        ];
+        const dogBreeds = ['Golden Retriever', 'Labrador Retriever', 'German Shepherd', 'Beagle', 'Bulldog', 'Poodle'];
+        const catBreeds = ['Persian', 'Siamese', 'Maine Coon', 'British Shorthair', 'Ragdoll', 'Bengal'];
 
         // Randomly decide if it's a dog or cat (70% dog, 30% cat)
         const isDog = Math.random() > 0.3;
@@ -294,9 +410,8 @@ export default function OwnerDashboard() {
 
         return {
             species: isDog ? 'Dog' : 'Cat',
-            breed: randomBreed.breed,
-            estimatedAge: randomBreed.age,
-            estimatedWeight: randomBreed.weight
+            breed: randomBreed,
+            confidence: 0.75 + Math.random() * 0.2 // Random confidence between 75-95%
         };
     };
 
@@ -310,15 +425,32 @@ export default function OwnerDashboard() {
                 species: '',
                 breed: '',
                 dateOfBirth: '',
+                gender: '' as 'MALE' | 'FEMALE' | '',
+                bloodType: '',
                 weight: '',
                 chipNumber: '',
-                imageUrl: ''
+                imageUrl: '',
+                emergencyContact: '',
+                knownAllergies: '',
+                specialInstructions: ''
             });
             setImageFile(null);
             setImagePreview('');
             setAiSuggestions(null);
         }
     };
+
+    // Show loading while checking auth
+    if (!user) {
+        return (
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="text-center">
+                    <Loader2 className="size-8 animate-spin mx-auto mb-4 text-primary" />
+                    <p className="text-muted-foreground">Loading...</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-background">
@@ -339,7 +471,8 @@ export default function OwnerDashboard() {
                         {user?.role === 'admin' && (
                             <Link to="/admin/dashboard">
                                 <Button variant="ghost" className="text-violet-600 font-bold border border-violet-200 bg-violet-50 hover:bg-violet-100">
-                                    🛡️ Admin Dashboard
+                                    <ShieldCheck className="size-4 mr-2" />
+                                    Admin Dashboard
                                 </Button>
                             </Link>
                         )}
@@ -361,7 +494,17 @@ export default function OwnerDashboard() {
                         </Button>
                         {/* User profile badge */}
                         <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-bold border ${user?.role === 'admin' ? 'bg-violet-100 border-violet-300 text-violet-700' : 'bg-primary/10 border-primary/20 text-primary'}`}>
-                            {user?.role === 'admin' ? '🛡️ ADMIN' : `👤 ${user?.name}`}
+                            {user?.role === 'admin' ? (
+                                <>
+                                    <ShieldCheck className="size-4" />
+                                    ADMIN
+                                </>
+                            ) : (
+                                <>
+                                    <User className="size-4" />
+                                    {user?.name}
+                                </>
+                            )}
                         </div>
                         <Button variant="outline" onClick={handleLogout}>
                             <LogOut className="size-4 mr-2" />
@@ -375,7 +518,7 @@ export default function OwnerDashboard() {
             <main className="container mx-auto px-4 py-8 max-w-7xl">
                 {/* Welcome Section */}
                 <div className="mb-8">
-                    <h1 className="text-4xl font-bold mb-2">Welcome back, {user?.name}! 👋</h1>
+                    <h1 className="text-4xl font-bold mb-2">Welcome back, {user?.name}!</h1>
                     <p className="text-muted-foreground">Here's what's happening with your pets today</p>
                 </div>
 
@@ -403,13 +546,15 @@ export default function OwnerDashboard() {
                                                 <CardDescription>{pet.breed}</CardDescription>
                                             </div>
                                             {pet.status === 'healthy' && (
-                                                <Badge className="bg-green-500 hover:bg-green-600">
-                                                    🟢 Healthy
+                                                <Badge className="bg-green-500 hover:bg-green-600 flex items-center gap-1">
+                                                    <CheckCircle2 className="size-3" />
+                                                    Healthy
                                                 </Badge>
                                             )}
                                             {pet.status === 'vaccine-due' && (
-                                                <Badge variant="secondary" className="bg-orange-500 text-white hover:bg-orange-600">
-                                                    🟠 Vaccine Due
+                                                <Badge variant="secondary" className="bg-orange-500 text-white hover:bg-orange-600 flex items-center gap-1">
+                                                    <AlertCircle className="size-3" />
+                                                    Vaccine Due
                                                 </Badge>
                                             )}
                                         </div>
@@ -481,7 +626,7 @@ export default function OwnerDashboard() {
                             <Card className="md:col-span-2">
                                 <CardContent className="py-8 text-center text-muted-foreground">
                                     <PawPrint className="size-12 mx-auto mb-2 opacity-50" />
-                                    <p>No upcoming reminders. All vaccinations are up to date! 🎉</p>
+                                    <p>No upcoming reminders. All vaccinations are up to date!</p>
                                 </CardContent>
                             </Card>
                         )}
@@ -497,25 +642,16 @@ export default function OwnerDashboard() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ duration: 0.3 }}
                     >
-                        <Card
-                            className="hover:shadow-xl transition-all cursor-pointer bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20 relative overflow-hidden group h-full"
-                            onClick={() => setShowScannerDialog(true)}
-                        >
-                            <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
-                                <Sparkles className="size-12 text-primary rotate-12" />
-                            </div>
-                            <CardHeader>
-                                <div className="flex items-center gap-4">
-                                    <div className="size-14 bg-primary text-white rounded-2xl flex items-center justify-center shadow-lg group-hover:rotate-6 transition-transform">
-                                        <Camera className="size-7" />
-                                    </div>
-                                    <div>
-                                        <CardTitle className="text-lg">AI Skin Scanner</CardTitle>
-                                        <CardDescription className="font-medium text-primary/70">Expert disease screening</CardDescription>
-                                    </div>
-                                </div>
-                            </CardHeader>
-                        </Card>
+                        <div className="h-full">
+                            <DiseaseScanner 
+                                pets={pets.map(p => ({ id: Number(p.id), name: p.name }))} 
+                                onScanSaved={() => {
+                                    if (selectedPetForScan) {
+                                        loadScanHistory(selectedPetForScan);
+                                    }
+                                }}
+                            />
+                        </div>
                     </motion.div>
 
                     <motion.div
@@ -758,217 +894,297 @@ export default function OwnerDashboard() {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <div className="space-y-6 py-4">
-                        {/* Image Upload Section */}
-                        <div className="space-y-3">
-                            <Label htmlFor="imageFile" className="text-base font-semibold">
-                                Step 1: Upload Pet Photo
-                            </Label>
-                            <div className="border-2 border-dashed border-muted rounded-lg p-6 hover:border-primary transition-colors">
-                                <div className="flex flex-col items-center gap-3">
-                                    {imagePreview ? (
-                                        <div className="relative">
-                                            <img
-                                                src={imagePreview}
-                                                alt="Pet preview"
-                                                className="w-48 h-48 object-cover rounded-lg"
-                                            />
-                                            {isAnalyzing && (
-                                                <div className="absolute inset-0 bg-black/50 rounded-lg flex items-center justify-center">
-                                                    <div className="text-white text-center">
-                                                        <Bot className="size-8 animate-pulse mx-auto mb-2" />
-                                                        <p className="text-sm">Analyzing image...</p>
+                    <div className="py-4">
+                        {/* Animated Progress Bar */}
+                        <div className="mb-6 px-1">
+                            <div className="flex justify-between items-center mb-2">
+                                <span className={`text-xs font-bold uppercase tracking-wider transition-colors duration-300 ${formStep === 1 ? 'text-primary' : 'text-muted-foreground'}`}>Step 1: Basics</span>
+                                <span className={`text-xs font-bold uppercase tracking-wider transition-colors duration-300 ${formStep === 2 ? 'text-primary' : 'text-muted-foreground'}`}>Step 2: Additional</span>
+                            </div>
+                            <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                                <motion.div 
+                                    className="h-full bg-primary"
+                                    initial={{ width: "50%" }}
+                                    animate={{ width: formStep === 1 ? "50%" : "100%" }}
+                                    transition={{ duration: 0.5, ease: "anticipate" }}
+                                />
+                            </div>
+                        </div>
+
+                        <AnimatePresence mode="wait">
+                            {formStep === 1 ? (
+                                <motion.div
+                                    key="step1"
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -20 }}
+                                    transition={{ duration: 0.3, ease: "easeOut" }}
+                                    className="space-y-6"
+                                >
+                                    {/* Image Upload Section */}
+                                    <div className="space-y-3">
+                                        <Label className="text-base font-semibold flex items-center gap-2">
+                                            <Camera className="size-4 text-primary" />
+                                            Pet Photo
+                                        </Label>
+                                        <div className="border-2 border-dashed border-muted rounded-xl p-4 hover:border-primary transition-all bg-muted/10 group">
+                                            <div className="flex flex-col items-center gap-3">
+                                                {imagePreview ? (
+                                                    <div className="relative group/preview">
+                                                        <img
+                                                            src={imagePreview}
+                                                            alt="Pet preview"
+                                                            className="w-40 h-40 object-cover rounded-lg shadow-md transition-transform group-hover/preview:scale-[1.02]"
+                                                        />
+                                                        {isAnalyzing && (
+                                                            <div className="absolute inset-0 bg-black/60 rounded-lg flex items-center justify-center backdrop-blur-[2px]">
+                                                                <div className="text-white text-center">
+                                                                    <Bot className="size-8 animate-pulse mx-auto mb-2 text-primary" />
+                                                                    <p className="text-xs font-medium">Scanning...</p>
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
+                                                ) : (
+                                                    <div className="text-center py-4">
+                                                        <div className="bg-primary/10 p-3 rounded-full mb-2 mx-auto w-fit">
+                                                            <Plus className="size-6 text-primary" />
+                                                        </div>
+                                                        <p className="text-sm text-muted-foreground">Select a photo for AI prediction</p>
+                                                    </div>
+                                                )}
+                                                <Input
+                                                    id="imageFile"
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={handleImageUpload}
+                                                    className="cursor-pointer file:bg-primary file:text-white file:border-0 file:rounded-md file:px-3 file:py-1 file:mr-4 file:hover:bg-primary/90"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {aiSuggestions && !isAnalyzing && (
+                                            <motion.div 
+                                                initial={{ opacity: 0, y: 10 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                            >
+                                                <Card className="border-accent/40 bg-accent/5 overflow-hidden border-l-4 shadow-sm">
+                                                    <CardContent className="p-3">
+                                                        <div className="flex items-center gap-2 mb-2">
+                                                            <Sparkles className="size-4 text-accent animate-pulse" />
+                                                            <span className="text-sm font-bold text-accent italic">AI Insight Results</span>
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-3 text-sm">
+                                                            <div className="bg-white/50 p-2 rounded-md">
+                                                                <p className="text-[10px] uppercase text-muted-foreground font-bold leading-tight">Species</p>
+                                                                <p className="font-semibold text-primary">{aiSuggestions.species}</p>
+                                                            </div>
+                                                            <div className="bg-white/50 p-2 rounded-md">
+                                                                <p className="text-[10px] uppercase text-muted-foreground font-bold leading-tight">Breed</p>
+                                                                <p className="font-semibold text-primary truncate">{aiSuggestions.breed}</p>
+                                                            </div>
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            </motion.div>
+                                        )}
+                                    </div>
+
+                                    <div className="grid gap-4 bg-muted/5 p-4 rounded-xl border border-muted/20">
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="name" className="text-right font-medium">Name *</Label>
+                                            <Input
+                                                id="name"
+                                                value={newPetForm.name}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, name: e.target.value })}
+                                                placeholder="e.g., Bella"
+                                                className="col-span-3 h-10 shadow-sm"
+                                            />
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="species" className="text-right font-medium">Species *</Label>
+                                            <div className="col-span-3 relative">
+                                                <Input
+                                                    id="species"
+                                                    value={newPetForm.species}
+                                                    onChange={(e) => setNewPetForm({ ...newPetForm, species: e.target.value })}
+                                                    placeholder="e.g., Dog"
+                                                    className={`h-10 ${aiSuggestions ? 'border-accent/40 focus-visible:ring-accent' : 'shadow-sm'}`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="breed" className="text-right font-medium">Breed *</Label>
+                                            <div className="col-span-3 relative">
+                                                <Input
+                                                    id="breed"
+                                                    value={newPetForm.breed}
+                                                    onChange={(e) => setNewPetForm({ ...newPetForm, breed: e.target.value })}
+                                                    placeholder="e.g., Russian Blue"
+                                                    className={`h-10 ${aiSuggestions ? 'border-accent/40 focus-visible:ring-accent' : 'shadow-sm'}`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="dateOfBirth" className="text-right font-medium">Birth Date *</Label>
+                                            <Input
+                                                id="dateOfBirth"
+                                                type="date"
+                                                value={newPetForm.dateOfBirth}
+                                                max={new Date().toISOString().split('T')[0]}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, dateOfBirth: e.target.value })}
+                                                className="col-span-3 h-10 shadow-sm"
+                                            />
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="gender" className="text-right font-medium">Gender *</Label>
+                                            <select
+                                                id="gender"
+                                                value={newPetForm.gender}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, gender: e.target.value as 'MALE' | 'FEMALE' | '' })}
+                                                className="col-span-3 w-full border rounded-md px-3 h-10 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-sm"
+                                            >
+                                                <option value="">Select gender...</option>
+                                                <option value="MALE">Male</option>
+                                                <option value="FEMALE">Female</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="weight" className="text-right font-medium">Weight *</Label>
+                                            <div className="col-span-3 relative">
+                                                <Input
+                                                    id="weight"
+                                                    type="number"
+                                                    step="0.1"
+                                                    value={newPetForm.weight}
+                                                    onChange={(e) => setNewPetForm({ ...newPetForm, weight: e.target.value })}
+                                                    placeholder="Weight in kg"
+                                                    className="h-10 pr-10 shadow-sm"
+                                                />
+                                                <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none">
+                                                    <span className="text-xs text-muted-foreground font-medium">kg</span>
                                                 </div>
-                                            )}
+                                            </div>
                                         </div>
-                                    ) : (
-                                        <div className="text-center">
-                                            <PawPrint className="size-12 text-muted-foreground mx-auto mb-2" />
-                                            <p className="text-sm text-muted-foreground">Click to upload pet photo</p>
+                                    </div>
+                                </motion.div>
+                            ) : (
+                                <motion.div
+                                    key="step2"
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: 20 }}
+                                    transition={{ duration: 0.3, ease: "easeOut" }}
+                                    className="space-y-6"
+                                >
+                                    <div className="bg-primary/5 p-4 rounded-xl border border-primary/10">
+                                        <div className="flex items-center gap-3">
+                                            <div className="bg-primary/20 p-2 rounded-lg">
+                                                <ShieldCheck className="size-5 text-primary" />
+                                            </div>
+                                            <div>
+                                                <h4 className="font-bold text-sm text-primary">Advanced Health Details</h4>
+                                                <p className="text-xs text-muted-foreground">Optional information to help us provide better care.</p>
+                                            </div>
                                         </div>
-                                    )}
-                                    <Input
-                                        id="imageFile"
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleImageUpload}
-                                        className="cursor-pointer"
-                                    />
-                                </div>
-                            </div>
+                                    </div>
 
-                            {/* AI Suggestions Display */}
-                            {aiSuggestions && !isAnalyzing && (
-                                <Card className="border-accent/50 bg-accent/5">
-                                    <CardHeader className="pb-3">
-                                        <CardTitle className="text-base flex items-center gap-2">
-                                            <Bot className="size-4 text-accent" />
-                                            AI Predictions (Auto-filled)
-                                        </CardTitle>
-                                        <CardDescription className="text-xs">
-                                            âš ï¸ Please verify and edit these suggestions as they may not be 100% accurate
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent>
-                                        <div className="grid grid-cols-2 gap-3 text-sm">
-                                            <div>
-                                                <p className="text-muted-foreground">Species</p>
-                                                <p className="font-semibold">{aiSuggestions.species}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-muted-foreground">Breed</p>
-                                                <p className="font-semibold">{aiSuggestions.breed}</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-muted-foreground">Estimated Age</p>
-                                                <p className="font-semibold">{aiSuggestions.estimatedAge} years</p>
-                                            </div>
-                                            <div>
-                                                <p className="text-muted-foreground">Estimated Weight</p>
-                                                <p className="font-semibold">{aiSuggestions.estimatedWeight} kg</p>
-                                            </div>
+                                    <div className="space-y-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="emergencyContact" className="font-semibold text-sm">Emergency Contact</Label>
+                                            <Input
+                                                id="emergencyContact"
+                                                value={newPetForm.emergencyContact}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, emergencyContact: e.target.value })}
+                                                placeholder="Name & Emergency Contact Number"
+                                                className="h-11 bg-muted/10 border-muted-foreground/10 rounded-xl"
+                                            />
                                         </div>
-                                    </CardContent>
-                                </Card>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="knownAllergies" className="font-semibold text-sm">Known Allergies</Label>
+                                            <Textarea
+                                                id="knownAllergies"
+                                                value={newPetForm.knownAllergies}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, knownAllergies: e.target.value })}
+                                                placeholder="List any known food or medicine allergies..."
+                                                className="min-h-[90px] bg-muted/10 border-muted-foreground/10 rounded-xl resize-none shadow-inner"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="specialInstructions" className="font-semibold text-sm">Health Notes / Instructions</Label>
+                                            <Textarea
+                                                id="specialInstructions"
+                                                value={newPetForm.specialInstructions}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, specialInstructions: e.target.value })}
+                                                placeholder="Any special diet, medical notes, or behavior instructions?"
+                                                className="min-h-[90px] bg-muted/10 border-muted-foreground/10 rounded-xl resize-none shadow-inner"
+                                            />
+                                        </div>
+
+                                        <div className="grid grid-cols-4 items-center gap-4">
+                                            <Label htmlFor="bloodType" className="text-right font-medium text-xs">Blood Type</Label>
+                                            <Input
+                                                id="bloodType"
+                                                value={newPetForm.bloodType}
+                                                onChange={(e) => setNewPetForm({ ...newPetForm, bloodType: e.target.value })}
+                                                placeholder="Optional"
+                                                className="col-span-3 h-10 border-muted-foreground/20 rounded-lg"
+                                            />
+                                        </div>
+                                    </div>
+                                </motion.div>
                             )}
-                        </div>
-
-                        {/* Form Fields */}
-                        <div className="space-y-3">
-                            <Label className="text-base font-semibold">
-                                Step 2: Verify & Complete Details
-                            </Label>
-
-                            <div className="grid gap-4">
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="name" className="text-right">
-                                        Name *
-                                    </Label>
-                                    <Input
-                                        id="name"
-                                        value={newPetForm.name}
-                                        onChange={(e) => setNewPetForm({ ...newPetForm, name: e.target.value })}
-                                        placeholder="e.g., Bella"
-                                        className="col-span-3"
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="species" className="text-right">
-                                        Species *
-                                    </Label>
-                                    <div className="col-span-3 relative">
-                                        <Input
-                                            id="species"
-                                            value={newPetForm.species}
-                                            onChange={(e) => setNewPetForm({ ...newPetForm, species: e.target.value })}
-                                            placeholder="e.g., Dog, Cat"
-                                            className={aiSuggestions ? 'border-accent' : ''}
-                                        />
-                                        {aiSuggestions && (
-                                            <Badge variant="outline" className="absolute -top-2 -right-2 text-xs bg-accent/10">
-                                                AI
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="breed" className="text-right">
-                                        Breed *
-                                    </Label>
-                                    <div className="col-span-3 relative">
-                                        <Input
-                                            id="breed"
-                                            value={newPetForm.breed}
-                                            onChange={(e) => setNewPetForm({ ...newPetForm, breed: e.target.value })}
-                                            placeholder="e.g., Golden Retriever"
-                                            className={aiSuggestions ? 'border-accent' : ''}
-                                        />
-                                        {aiSuggestions && (
-                                            <Badge variant="outline" className="absolute -top-2 -right-2 text-xs bg-accent/10">
-                                                AI
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="dateOfBirth" className="text-right">
-                                        Birth Date *
-                                    </Label>
-                                    <div className="col-span-3 relative">
-                                        <Input
-                                            id="dateOfBirth"
-                                            type="date"
-                                            value={newPetForm.dateOfBirth}
-                                            onChange={(e) => setNewPetForm({ ...newPetForm, dateOfBirth: e.target.value })}
-                                            className={aiSuggestions ? 'border-accent' : ''}
-                                        />
-                                        {aiSuggestions && (
-                                            <Badge variant="outline" className="absolute -top-2 -right-2 text-xs bg-accent/10">
-                                                AI
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="weight" className="text-right">
-                                        Weight (kg) *
-                                    </Label>
-                                    <div className="col-span-3 relative">
-                                        <Input
-                                            id="weight"
-                                            type="number"
-                                            step="0.1"
-                                            value={newPetForm.weight}
-                                            onChange={(e) => setNewPetForm({ ...newPetForm, weight: e.target.value })}
-                                            placeholder="e.g., 30"
-                                            className={aiSuggestions ? 'border-accent' : ''}
-                                        />
-                                        {aiSuggestions && (
-                                            <Badge variant="outline" className="absolute -top-2 -right-2 text-xs bg-accent/10">
-                                                AI
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-4 items-center gap-4">
-                                    <Label htmlFor="chipNumber" className="text-right">
-                                        Chip Number
-                                    </Label>
-                                    <Input
-                                        id="chipNumber"
-                                        value={newPetForm.chipNumber}
-                                        onChange={(e) => setNewPetForm({ ...newPetForm, chipNumber: e.target.value })}
-                                        placeholder="e.g., CH123456789"
-                                        className="col-span-3"
-                                    />
-                                </div>
-                            </div>
-                        </div>
+                        </AnimatePresence>
                     </div>
 
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => handleDialogOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={handleAddPet}
-                            disabled={isAnalyzing}
-                            className="bg-primary hover:bg-primary/90"
-                        >
-                            <PawPrint className="size-4 mr-2" />
-                            Create Pet Profile
-                        </Button>
+                    <DialogFooter className="flex-row gap-3 sm:justify-between border-t border-muted pt-6 mt-2">
+                        {formStep === 2 ? (
+                            <Button 
+                                type="button" 
+                                variant="outline" 
+                                onClick={() => setFormStep(1)} 
+                                className="flex-1 h-12 rounded-xl font-bold border-2 hover:bg-muted/50"
+                            >
+                                <ArrowLeft className="size-4 mr-2" />
+                                Basic Details
+                            </Button>
+                        ) : (
+                            <Button 
+                                type="button" 
+                                variant="ghost" 
+                                onClick={() => handleDialogOpen(false)}
+                                className="px-6 text-muted-foreground hover:text-foreground"
+                            >
+                                Cancel
+                            </Button>
+                        )}
+                        
+                        {formStep === 1 ? (
+                            <Button 
+                                type="button"
+                                onClick={handleNextStep} 
+                                className="flex-1 h-12 rounded-xl bg-primary hover:bg-primary/90 text-white font-bold shadow-lg shadow-primary/20 transition-all active:scale-95"
+                            >
+                                Next: Extra Info
+                                <ArrowRight className="size-4 ml-2" />
+                            </Button>
+                        ) : (
+                            <Button 
+                                type="button"
+                                onClick={handleAddPet} 
+                                className="flex-1 h-12 rounded-xl bg-accent hover:bg-accent/90 text-white font-bold shadow-lg shadow-accent/20 transition-all active:scale-95"
+                            >
+                                Create Profile
+                                <CheckCircle2 className="size-4 ml-2" />
+                            </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1012,7 +1228,10 @@ export default function OwnerDashboard() {
 
                             <div className="space-y-2">
                                 <Label className="text-base font-semibold">2. Upload Photo</Label>
-                                <div className="border-3 border-dashed rounded-2xl p-4 text-center hover:border-primary hover:bg-primary/5 transition-all bg-muted/30 relative overflow-hidden group">
+                                <div
+                                    className="border-3 border-dashed rounded-2xl p-4 text-center hover:border-primary hover:bg-primary/5 transition-all bg-muted/30 relative overflow-hidden group cursor-pointer"
+                                    onClick={() => !isScannerAnalyzing && scannerInputRef.current?.click()}
+                                >
                                     {scannerImagePreview ? (
                                         <div className="relative aspect-square rounded-xl overflow-hidden shadow-md">
                                             <img src={scannerImagePreview} alt="Preview" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
@@ -1059,12 +1278,13 @@ export default function OwnerDashboard() {
                                             <p className="text-sm text-muted-foreground mt-1 px-4">Ensure the skin area is clear and well-lit for best results</p>
                                         </div>
                                     )}
-                                    <Input
+                                    <input
+                                        ref={scannerInputRef}
                                         type="file"
                                         accept="image/*"
                                         onChange={handleScannerImageUpload}
                                         disabled={isScannerAnalyzing}
-                                        className="absolute inset-0 opacity-0 cursor-pointer"
+                                        className="hidden"
                                     />
                                 </div>
                             </div>

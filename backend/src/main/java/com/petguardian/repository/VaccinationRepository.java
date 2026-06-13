@@ -9,5 +9,5 @@ import java.util.List;
 
 @Repository
 public interface VaccinationRepository extends JpaRepository<Vaccination, Long> {
-    List<Vaccination> findByNextDueBetweenAndStatusNot(LocalDate start, LocalDate end, String status);
+    List<Vaccination> findByNextDueDateBetweenAndStatusNot(LocalDate start, LocalDate end, String status);
 }

@@ -1,4 +1,4 @@
-﻿import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useChat, Message } from '../contexts/ChatContext';
 import { Button } from '../ui/button';
@@ -25,7 +25,7 @@ export default function AIChatbot() {
         {
             id: 'welcome',
             role: 'assistant',
-            content: "Hello! I'm your PetGuardian AI Assistant. 🐾 I can help answer questions about pet care, symptoms, and health concerns. How can I help you today?",
+            content: "Hello! I'm your PetGuardian AI Assistant. ?? I can help answer questions about pet care, symptoms, and health concerns. How can I help you today?",
             timestamp: new Date().toISOString(),
             isAi: true
         }
@@ -78,10 +78,10 @@ export default function AIChatbot() {
 
         if (score > 60) {
             level = 'High';
-            recommendation = '⚠️ Immediate veterinary attention recommended. Multiple symptoms may indicate a serious condition.';
+            recommendation = '?? Immediate veterinary attention recommended. Multiple symptoms may indicate a serious condition.';
         } else if (score > 30) {
             level = 'Moderate';
-            recommendation = '📞 Schedule a veterinary appointment within 24-48 hours to assess these symptoms.';
+            recommendation = '?? Schedule a veterinary appointment within 24-48 hours to assess these symptoms.';
         }
 
         setRiskResult({ level, score, recommendation });
@@ -265,10 +265,10 @@ export default function AIChatbot() {
                         {/* Quick Questions */}
                         <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-hide px-2">
                             {[
-                                { q: "Is chocolate bad for dogs?", icon: "🍫" },
-                                { q: "Vaccination schedule?", icon: "💉" },
-                                { q: "Exercise needs?", icon: "🥎" },
-                                { q: "Safe foods?", icon: "🥕" }
+                                { q: "Is chocolate bad for dogs?", icon: "??" },
+                                { q: "Vaccination schedule?", icon: "??" },
+                                { q: "Exercise needs?", icon: "??" },
+                                { q: "Safe foods?", icon: "??" }
                             ].map((item, i) => (
                                 <Button
                                     key={i}

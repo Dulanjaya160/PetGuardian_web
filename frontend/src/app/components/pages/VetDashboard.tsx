@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../ui/button';
@@ -8,7 +8,7 @@ import {
     Calendar, Users, Activity, TrendingUp,
     MessageSquare, Search, Filter, MoreVertical,
     CheckCircle2, Clock, AlertCircle, ChevronRight,
-    SearchIcon, LayoutDashboard, Settings, User as UserIcon
+    SearchIcon, LayoutDashboard, Settings, User as UserIcon, Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { NotificationCenter } from '../NotificationCenter';
@@ -17,6 +17,13 @@ export default function VetDashboard() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [activeSection, setActiveSection] = useState<'overview' | 'appointments' | 'patients'>('overview');
+
+    // Redirect to auth if not logged in
+    useEffect(() => {
+        if (!user) {
+            navigate('/auth');
+        }
+    }, [user, navigate]);
 
     const handleLogout = () => {
         logout();
@@ -37,6 +44,18 @@ export default function VetDashboard() {
         { id: 3, pet: 'Luna', owner: 'Mike Brown', type: 'Surgery', time: '01:00 PM', status: 'pending' },
         { id: 4, pet: 'Charlie', owner: 'Emma Davis', type: 'Consultation', time: '03:15 PM', status: 'pending' },
     ];
+
+    // Show loading while checking auth
+    if (!user) {
+        return (
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="text-center">
+                    <Loader2 className="size-8 animate-spin mx-auto mb-4 text-primary" />
+                    <p className="text-muted-foreground">Loading...</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 flex font-sans">
@@ -145,7 +164,9 @@ export default function VetDashboard() {
                             >
                                 {/* Welcome */}
                                 <div>
-                                    <h2 className="text-3xl font-black text-slate-900 mb-1">Welcome back, Dr. {user?.name?.split(' ')[0] || 'Veterinarian'}! 👋</h2>
+                                    <h2 className="text-3xl font-black text-slate-900 mb-1">
+                                        Welcome back, Dr. {user?.name?.split(' ')[0] || 'Veterinarian'}!
+                                    </h2>
                                     <p className="text-slate-500 font-medium">You have {appointments.length} appointments scheduled for today.</p>
                                 </div>
 
@@ -158,8 +179,9 @@ export default function VetDashboard() {
                                                     <div className={`p-3 rounded-2xl ${stat.bg}`}>
                                                         <stat.icon className={`size-6 ${stat.color}`} />
                                                     </div>
-                                                    <div className="bg-emerald-50 text-emerald-600 text-xs font-bold px-2 py-1 rounded-lg">
-                                                        +12% 📈
+                                                    <div className="bg-emerald-50 text-emerald-600 text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1">
+                                                        <TrendingUp className="size-3" />
+                                                        +12%
                                                     </div>
                                                 </div>
                                                 <div>

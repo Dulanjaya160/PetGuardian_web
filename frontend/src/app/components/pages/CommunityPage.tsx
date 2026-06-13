@@ -1,4 +1,4 @@
-ï»¿import { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
 import { useChat } from '../contexts/ChatContext';
@@ -103,9 +103,9 @@ export default function CommunityPage() {
                                 Community Rules
                             </h4>
                             <ul className="text-sm space-y-3 text-primary/80">
-                                <li className="flex gap-2"><span>â€¢</span> Respect all pet owners</li>
-                                <li className="flex gap-2"><span>â€¢</span> Share helpful advice</li>
-                                <li className="flex gap-2"><span>â€¢</span> Report medical misinformation</li>
+                                <li className="flex gap-2"><span>•</span> Respect all pet owners</li>
+                                <li className="flex gap-2"><span>•</span> Share helpful advice</li>
+                                <li className="flex gap-2"><span>•</span> Report medical misinformation</li>
                             </ul>
                         </div>
                     </aside>
@@ -316,7 +316,7 @@ export default function CommunityPage() {
                             <a href="#" className="hover:text-primary">Help Center</a>
                             <a href="#" className="hover:text-primary">Privacy Policy</a>
                             <a href="#" className="hover:text-primary">Terms of Service</a>
-                            <span>Â© 2024 PetGuardian</span>
+                            <span>© 2024 PetGuardian</span>
                         </div>
                     </aside>
 

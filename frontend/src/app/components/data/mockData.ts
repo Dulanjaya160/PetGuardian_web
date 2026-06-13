@@ -5,11 +5,17 @@ export interface Pet {
     breed: string;
     dateOfBirth: string;
     age: number;
+    gender: 'MALE' | 'FEMALE';
+    bloodType?: string;
     weight: number;
     chipNumber?: string;
+    qrCode?: string;
     imageUrl: string;
     status: 'healthy' | 'vaccine-due' | 'attention';
     ownerId: string;
+    allergies?: string;
+    emergencyNotes?: string;
+    emergencyContact?: string;
 }
 
 export interface Vaccination {
@@ -52,6 +58,8 @@ export const mockPets: Pet[] = [
         breed: 'Golden Retriever',
         dateOfBirth: '2020-05-15',
         age: 4,
+        gender: 'FEMALE',
+        bloodType: 'DEA 1.1 Positive',
         weight: 30,
         chipNumber: 'CH123456789',
         imageUrl: 'https://images.unsplash.com/photo-1633722715463-d30f4f325e24?w=400',
@@ -65,6 +73,7 @@ export const mockPets: Pet[] = [
         breed: 'Persian',
         dateOfBirth: '2021-08-22',
         age: 3,
+        gender: 'FEMALE',
         weight: 4.5,
         chipNumber: 'CH987654321',
         imageUrl: 'https://images.unsplash.com/photo-1573865526739-10c1dd7e1eb8?w=400',
@@ -78,6 +87,8 @@ export const mockPets: Pet[] = [
         breed: 'German Shepherd',
         dateOfBirth: '2019-03-10',
         age: 5,
+        gender: 'MALE',
+        bloodType: 'DEA 1.1 Negative',
         weight: 35,
         chipNumber: 'CH456789123',
         imageUrl: 'https://images.unsplash.com/photo-1568572933382-74d440642117?w=400',

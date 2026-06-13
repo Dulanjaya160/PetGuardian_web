@@ -1,7 +1,7 @@
-import * as React from 'react';
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useAuth } from './AuthContext';
 import { mockPets, mockVaccinations, mockMedicalRecords, Pet, Vaccination, MedicalRecord } from '../data/mockData';
-import { petApi, vaccinationApi, medicalRecordApi } from '../../services/api';
+import { petApi, vaccinationApi, medicalRecordApi, healthApi } from '../../services/api';
 
 interface PetContextType {
     pets: Pet[];
@@ -30,7 +30,7 @@ const PetContext = createContext<PetContextType | undefined>(undefined);
 
 // Configuration
 const USE_BACKEND = true; // Set to false to use mock data
-const DEFAULT_OWNER_ID = 1;
+// Remove hardcoded DEFAULT_OWNER_ID
 
 export function PetProvider({ children }: { children: ReactNode }) {
     const [pets, setPets] = useState<Pet[]>([]);
@@ -39,24 +39,31 @@ export function PetProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Load pets from backend on mount
+    const { user } = useAuth();
+
+    // Load pets from backend when user is available or changes
     useEffect(() => {
-        if (USE_BACKEND) {
-            loadInitialData();
-        } else {
+        if (USE_BACKEND && user?.id) {
+            loadInitialData(user.id);
+        } else if (!USE_BACKEND) {
             setPets(mockPets);
             setVaccinations(mockVaccinations);
             setMedicalRecords(mockMedicalRecords);
+        } else {
+            // Reset if user is null
+            setPets([]);
+            setVaccinations([]);
+            setMedicalRecords([]);
         }
-    }, []);
+    }, [user?.id]);
 
-    const loadInitialData = async () => {
+    const loadInitialData = async (userId: number) => {
         try {
             setLoading(true);
             setError(null);
 
             // 1. Load Pets
-            const petsData = await petApi.getByOwnerId(DEFAULT_OWNER_ID);
+            const petsData = await petApi.getByOwnerId(userId);
 
             const transformedPets = petsData.map((pet: any) => ({
                 id: pet.id.toString(),
@@ -65,52 +72,59 @@ export function PetProvider({ children }: { children: ReactNode }) {
                 breed: pet.breed,
                 dateOfBirth: pet.dateOfBirth,
                 age: pet.age,
+                gender: pet.gender,
+                bloodType: pet.bloodType,
                 weight: pet.weight,
                 chipNumber: pet.microchipNumber,
+                qrCode: pet.qrCode,
                 imageUrl: pet.imageUrl || '/placeholder-dog.svg',
-                status: pet.status.toLowerCase().replace('_', '-') as Pet['status'],
-                ownerId: pet.ownerId.toString()
+                status: (pet.status === 'ATTENTION_NEEDED' ? 'attention' : pet.status.toLowerCase().replace('_', '-')) as Pet['status'],
+                ownerId: pet.ownerId.toString(),
+                allergies: pet.allergies,
+                emergencyNotes: pet.emergencyNotes,
+                emergencyContact: pet.emergencyContact
             }));
 
             setPets(transformedPets);
 
-            // 2. Load associations from all health passports
+            // 2. Load associations from health passports using new petId mapping
             try {
-                const allPassports = await apiCall('/health');
                 const allVaccs: Vaccination[] = [];
                 const allMedRecs: MedicalRecord[] = [];
 
-                allPassports.forEach((passport: any) => {
-                    const petId = passport.id.toString();
-
-                    if (passport.vaccinations) {
-                        passport.vaccinations.forEach((v: any) => {
-                            allVaccs.push({
-                                id: v.id.toString(),
-                                petId,
-                                vaccineName: v.name,
-                                dateGiven: v.date,
-                                nextDueDate: v.nextDue,
-                                veterinarian: v.provider
+                for (const pet of transformedPets) {
+                    try {
+                        const passport = await healthApi.getByPetId(Number(pet.id));
+                        if (passport.vaccinations) {
+                            passport.vaccinations.forEach((v: any) => {
+                                allVaccs.push({
+                                    id: v.id.toString(),
+                                    petId: pet.id,
+                                    vaccineName: v.vaccineName,
+                                    dateGiven: v.administeredDate,
+                                    nextDueDate: v.nextDueDate,
+                                    veterinarian: v.provider
+                                });
                             });
-                        });
-                    }
-
-                    if (passport.medicalRecords) {
-                        passport.medicalRecords.forEach((m: any) => {
-                            allMedRecs.push({
-                                id: m.id.toString(),
-                                petId,
-                                date: m.date,
-                                type: m.type as any,
-                                title: m.title,
-                                description: m.description,
-                                veterinarian: m.veterinarian,
-                                medications: m.medications
+                        }
+                        if (passport.medicalRecords) {
+                            passport.medicalRecords.forEach((m: any) => {
+                                allMedRecs.push({
+                                    id: m.id.toString(),
+                                    petId: pet.id,
+                                    date: m.date,
+                                    type: m.type as any,
+                                    title: m.title,
+                                    description: m.description,
+                                    veterinarian: m.veterinarian,
+                                    medications: m.medications
+                                });
                             });
-                        });
+                        }
+                    } catch (e) {
+                         console.warn(`No health passport found for pet ${pet.id}`);
                     }
-                });
+                }
 
                 setVaccinations(allVaccs);
                 setMedicalRecords(allMedRecs);
@@ -140,23 +154,33 @@ export function PetProvider({ children }: { children: ReactNode }) {
     // Pet CRUD
     const addPet = async (pet: Omit<Pet, 'id'>) => {
         if (USE_BACKEND) {
+            if (!user?.id) throw new Error("No user logged in");
             try {
                 setLoading(true);
                 const backendPet = {
-                    ownerId: DEFAULT_OWNER_ID,
+                    ownerId: user.id,
                     name: pet.name,
                     species: pet.species,
                     breed: pet.breed,
                     dateOfBirth: pet.dateOfBirth,
                     age: pet.age,
+                    gender: pet.gender,
+                    bloodType: pet.bloodType || null,
                     weight: pet.weight,
                     microchipNumber: pet.chipNumber,
                     imageUrl: pet.imageUrl,
-                    status: pet.status.toUpperCase().replace('-', '_'),
-                    gender: 'UNKNOWN'
+                    status: pet.status === 'attention' ? 'ATTENTION_NEEDED' : pet.status.toUpperCase().replace('-', '_'),
+                    allergies: pet.allergies || null,
+                    emergencyNotes: pet.emergencyNotes || null,
+                    emergencyContact: pet.emergencyContact || null
                 };
 
+                console.log('Sending pet data to backend:', backendPet);
+
                 const createdPet = await petApi.create(backendPet);
+                
+                console.log('Received pet from backend:', createdPet);
+
                 const newPet: Pet = {
                     id: createdPet.id.toString(),
                     name: createdPet.name,
@@ -164,12 +188,20 @@ export function PetProvider({ children }: { children: ReactNode }) {
                     breed: createdPet.breed,
                     dateOfBirth: createdPet.dateOfBirth,
                     age: createdPet.age,
+                    gender: createdPet.gender,
+                    bloodType: createdPet.bloodType,
                     weight: createdPet.weight,
                     chipNumber: createdPet.microchipNumber,
+                    qrCode: createdPet.qrCode,
                     imageUrl: createdPet.imageUrl || '/placeholder-dog.svg',
                     status: createdPet.status.toLowerCase().replace('_', '-') as Pet['status'],
-                    ownerId: createdPet.ownerId.toString()
+                    ownerId: createdPet.ownerId.toString(),
+                    allergies: createdPet.allergies,
+                    emergencyNotes: createdPet.emergencyNotes,
+                    emergencyContact: createdPet.emergencyContact
                 };
+
+                console.log('Transformed pet for state:', newPet);
 
                 setPets(prev => [...prev, newPet]);
             } catch (err) {
@@ -184,15 +216,45 @@ export function PetProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const updatePet = async (id: string, petUpdate: Partial<Pet>) => {
+    const updatePet = async (id: string, petUpdate: Partial<Pet> & { allergies?: string; emergencyNotes?: string }) => {
         if (USE_BACKEND) {
-            const backendUpdate: any = {};
-            if (petUpdate.name) backendUpdate.name = petUpdate.name;
-            if (petUpdate.weight) backendUpdate.weight = petUpdate.weight;
-            if (petUpdate.status) backendUpdate.status = petUpdate.status.toUpperCase().replace('-', '_');
+            try {
+                // 1. Update Pet basic info including emergency fields
+                const backendUpdate: any = {};
+                if (petUpdate.name) backendUpdate.name = petUpdate.name;
+                if (petUpdate.dateOfBirth) backendUpdate.dateOfBirth = petUpdate.dateOfBirth;
+                if (petUpdate.bloodType) backendUpdate.bloodType = petUpdate.bloodType;
+                if (petUpdate.weight) backendUpdate.weight = petUpdate.weight;
+                if (petUpdate.imageUrl) backendUpdate.imageUrl = petUpdate.imageUrl;
+                if (petUpdate.status) backendUpdate.status = petUpdate.status.toUpperCase().replace('-', '_');
+                if (petUpdate.allergies !== undefined) backendUpdate.allergies = petUpdate.allergies;
+                if (petUpdate.emergencyNotes !== undefined) backendUpdate.emergencyNotes = petUpdate.emergencyNotes;
+                if (petUpdate.emergencyContact !== undefined) backendUpdate.emergencyContact = petUpdate.emergencyContact;
 
-            const updated = await petApi.update(Number(id), backendUpdate);
-            setPets(prev => prev.map(p => p.id === id ? { ...p, ...petUpdate } : p));
+                await petApi.update(Number(id), backendUpdate);
+
+                // 2. Update Health Passport if health-related fields are present
+                if (petUpdate.weight || petUpdate.allergies || petUpdate.emergencyNotes || petUpdate.emergencyContact || petUpdate.bloodType) {
+                    try {
+                        const passport = await healthApi.getByPetId(Number(id));
+                        const passportUpdate: any = {};
+                        if (petUpdate.weight) passportUpdate.weight = petUpdate.weight.toString();
+                        if (petUpdate.bloodType) passportUpdate.bloodType = petUpdate.bloodType;
+                        if (petUpdate.allergies) passportUpdate.knownDrugAllergies = petUpdate.allergies;
+                        if (petUpdate.emergencyNotes) passportUpdate.specialInstructions = petUpdate.emergencyNotes;
+                        if (petUpdate.emergencyContact) passportUpdate.emergencyContact = petUpdate.emergencyContact;
+                        
+                        await healthApi.update(passport.id, passportUpdate);
+                    } catch (e) {
+                        console.warn('Could not update health passport details:', e);
+                    }
+                }
+
+                setPets(prev => prev.map(p => p.id === id ? { ...p, ...petUpdate } : p));
+            } catch (err) {
+                console.error('Error updating pet:', err);
+                throw err;
+            }
         } else {
             setPets(prev => prev.map(p => p.id === id ? { ...p, ...petUpdate } : p));
         }
@@ -209,18 +271,29 @@ export function PetProvider({ children }: { children: ReactNode }) {
     const addVaccination = async (petId: string, vaccination: Omit<Vaccination, 'id' | 'petId'>) => {
         if (USE_BACKEND) {
             try {
-                // Using petId as passportId for now as per simple backend mapping
-                const created = await vaccinationApi.create(Number(petId), {
-                    name: vaccination.vaccineName,
-                    date: vaccination.dateGiven,
-                    nextDue: vaccination.nextDueDate,
+                const passport = await healthApi.getByPetId(Number(petId));
+                await vaccinationApi.create(passport.id, {
+                    vaccineName: vaccination.vaccineName,
+                    administeredDate: vaccination.dateGiven,
+                    nextDueDate: vaccination.nextDueDate,
                     provider: vaccination.veterinarian,
                     status: 'COMPLETED'
                 });
 
-                // Refresh records or add locally
-                const newVac = { ...vaccination, id: `vac-${Date.now()}`, petId };
-                setVaccinations(prev => [...prev, newVac as Vaccination]);
+                // Re-fetch passport to get real backend IDs for the new vaccination
+                const updatedPassport = await healthApi.getByPetId(Number(petId));
+                const freshVaccs: Vaccination[] = (updatedPassport.vaccinations || []).map((v: any) => ({
+                    id: v.id.toString(),
+                    petId,
+                    vaccineName: v.vaccineName,
+                    dateGiven: v.administeredDate,
+                    nextDueDate: v.nextDueDate,
+                    veterinarian: v.provider
+                }));
+                setVaccinations(prev => [
+                    ...prev.filter(v => v.petId !== petId),
+                    ...freshVaccs
+                ]);
             } catch (e) { console.error(e); }
         } else {
             const newVac = { ...vaccination, id: `vac-${Date.now()}`, petId };
@@ -230,7 +303,14 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
     const updateVaccination = async (id: string, vaccinationUpdate: Partial<Vaccination>) => {
         if (USE_BACKEND && !id.startsWith('vac-')) {
-            await vaccinationApi.update(Number(id), vaccinationUpdate);
+            // Map frontend field names to backend field names
+            await vaccinationApi.update(Number(id), {
+                vaccineName: (vaccinationUpdate as any).vaccineName,
+                administeredDate: (vaccinationUpdate as any).dateGiven,
+                nextDueDate: (vaccinationUpdate as any).nextDueDate,
+                provider: (vaccinationUpdate as any).veterinarian,
+                status: 'COMPLETED'
+            });
         }
         setVaccinations(prev => prev.map(v => v.id === id ? { ...v, ...vaccinationUpdate } : v));
     };
@@ -246,7 +326,8 @@ export function PetProvider({ children }: { children: ReactNode }) {
     const addMedicalRecord = async (petId: string, record: Omit<MedicalRecord, 'id' | 'petId'>) => {
         if (USE_BACKEND) {
             try {
-                await medicalRecordApi.create(Number(petId), {
+                const passport = await healthApi.getByPetId(Number(petId));
+                await medicalRecordApi.create(passport.id, {
                     date: record.date,
                     type: record.type,
                     title: record.title,
@@ -255,8 +336,22 @@ export function PetProvider({ children }: { children: ReactNode }) {
                     medications: record.medications
                 });
 
-                const newRecord = { ...record, id: `med-${Date.now()}`, petId };
-                setMedicalRecords(prev => [...prev, newRecord as MedicalRecord]);
+                // Re-fetch passport to get real backend IDs for the new medical record
+                const updatedPassport = await healthApi.getByPetId(Number(petId));
+                const freshMedRecs: MedicalRecord[] = (updatedPassport.medicalRecords || []).map((m: any) => ({
+                    id: m.id.toString(),
+                    petId,
+                    date: m.date,
+                    type: m.type as any,
+                    title: m.title,
+                    description: m.description,
+                    veterinarian: m.veterinarian,
+                    medications: m.medications
+                }));
+                setMedicalRecords(prev => [
+                    ...prev.filter(r => r.petId !== petId),
+                    ...freshMedRecs
+                ]);
             } catch (e) { console.error(e); }
         } else {
             const newRecord = { ...record, id: `med-${Date.now()}`, petId };
@@ -266,7 +361,15 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
     const updateMedicalRecord = async (id: string, recordUpdate: Partial<MedicalRecord>) => {
         if (USE_BACKEND && !id.startsWith('med-')) {
-            await medicalRecordApi.update(Number(id), recordUpdate);
+            // Map frontend field names to backend field names
+            await medicalRecordApi.update(Number(id), {
+                date: recordUpdate.date,
+                type: recordUpdate.type,
+                title: recordUpdate.title,
+                description: recordUpdate.description,
+                veterinarian: recordUpdate.veterinarian,
+                medications: recordUpdate.medications
+            });
         }
         setMedicalRecords(prev => prev.map(r => r.id === id ? { ...r, ...recordUpdate } : r));
     };

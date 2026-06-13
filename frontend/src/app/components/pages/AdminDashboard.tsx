@@ -68,9 +68,9 @@ const roleColor: Record<UserRole, string> = {
 };
 
 const roleLabel: Record<UserRole, string> = {
-    ADMIN: '🛡️ Admin',
-    VETERINARIAN: '🩺 Veterinarian',
-    OWNER: '🐾 Pet Owner',
+    ADMIN: 'Admin',
+    VETERINARIAN: 'Veterinarian',
+    OWNER: 'Pet Owner',
 };
 
 // ═══════════════════════════ Component ═══════════════════════════════
@@ -118,6 +118,15 @@ export default function AdminDashboard() {
     };
 
     useEffect(() => { loadUsers(); }, []);
+
+    // Redirect to auth if not logged in or not admin
+    useEffect(() => {
+        if (!user) {
+            navigate('/auth');
+        } else if (user.role !== 'admin') {
+            navigate('/');
+        }
+    }, [user, navigate]);
 
     // ── computed ──
     const filtered = users.filter(u => {
@@ -219,6 +228,17 @@ export default function AdminDashboard() {
     };
 
     // ── render ──
+    if (!user) {
+        return (
+            <div className="min-h-screen flex items-center justify-center">
+                <div className="text-center">
+                    <Loader2 className="size-8 animate-spin mx-auto mb-4 text-primary" />
+                    <p className="text-muted-foreground">Loading...</p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-sky-50">
 
@@ -509,9 +529,9 @@ export default function AdminDashboard() {
                                 value={registerForm.role}
                                 onChange={e => setRegisterForm(p => ({ ...p, role: e.target.value as UserRole }))}
                             >
-                                <option value="OWNER">🐾 Pet Owner</option>
-                                <option value="VETERINARIAN">🩺 Veterinarian</option>
-                                <option value="ADMIN">🛡️ Admin</option>
+                                <option value="OWNER">Pet Owner</option>
+                                <option value="VETERINARIAN">Veterinarian</option>
+                                <option value="ADMIN">Admin</option>
                             </select>
                         </div>
 

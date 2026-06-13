@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     full_name VARCHAR(150),
     phone_number VARCHAR(20),
+    address VARCHAR(255),
     role VARCHAR(20) NOT NULL DEFAULT 'OWNER',
     profile_image_url LONGTEXT,
     is_active BOOLEAN DEFAULT TRUE,
@@ -28,8 +29,9 @@ CREATE TABLE IF NOT EXISTS pets (
     breed VARCHAR(100),
     date_of_birth DATE,
     age INT,
-    gender VARCHAR(20) DEFAULT 'UNKNOWN',
+    gender VARCHAR(20) NOT NULL DEFAULT 'UNKNOWN',
     weight DECIMAL(10, 2),
+    blood_type VARCHAR(20),
     color VARCHAR(50),
     microchip_number VARCHAR(50) UNIQUE,
     image_url LONGTEXT,
@@ -73,8 +75,14 @@ CREATE TABLE IF NOT EXISTS ai_symptom_scans (
     probability DOUBLE,
     severity VARCHAR(50),
     precautionary_advice TEXT,
+    is_emergency BOOLEAN DEFAULT FALSE,
+    confidence_level VARCHAR(20),
+    home_care TEXT,
+    urgency_message VARCHAR(255),
     created_at DATETIME,
-    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE
+    FOREIGN KEY (pet_id) REFERENCES pets(id) ON DELETE CASCADE,
+    INDEX idx_symptom_scans_emergency (is_emergency, created_at DESC),
+    INDEX idx_symptom_scans_pet_emergency (pet_id, is_emergency, created_at DESC)
 );
 
 -- 6. Pet Passports Table
